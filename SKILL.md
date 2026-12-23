@@ -1,11 +1,13 @@
 ---
 name: codex-windows-bundled-plugin-repair
-description: Diagnose and safely repair Codex Desktop on Windows when bundled Browser, Chrome, Computer Use, or other openai-bundled plugins disappear, fail to load, cannot reattach to a visible browser tab, or break after an app update, runtime relocation, CODEX_HOME junction/path mismatch, or code-mode IPC schema mismatch. Do not use for ordinary third-party plugin installation or non-Windows systems.
+description: Diagnose and safely repair Windows Codex Desktop bundled plugins, relocated runtime drift, missing expected models, CLI version disagreement, or a stale local model cache. Use for Browser/Chrome/Computer Use failures after updates, CODEX_HOME or marketplace mismatches, and IPC errors. Do not use for ordinary third-party plugin installation or non-Windows systems.
+metadata:
+  version: "0.4.0"
 ---
 
 # Codex Windows Bundled Plugin Repair
 
-Restore the current Codex Desktop bundle without resetting unrelated user state.
+Restore the current Codex Desktop bundle and diagnose missing models without resetting unrelated user state. This skill includes the former `codex-windows-runtime-repair` workflow.
 
 ## Non-negotiable gates
 
@@ -17,14 +19,15 @@ Restore the current Codex Desktop bundle without resetting unrelated user state.
 - Resolve both the lexical and canonical `CODEX_HOME` paths. A junction that resolves to another drive can make the reserved `openai-bundled` marketplace reject its own materialized source.
 - Never change ownership or ACLs under `WindowsApps`, delete the whole Codex data directory, or overwrite unrelated configuration.
 - Before any mutation, read [references/diagnosis-and-repair.md](references/diagnosis-and-repair.md). Back up only files that will change.
-- Obtain user authorization immediately before changing user environment variables, `config.toml`, runtime executables, registry entries, or running processes. A request to diagnose is not repair authorization.
+- Obtain user authorization immediately before changing user environment variables, `config.toml`, runtime executables, registry entries, model-cache files, or running processes. A request to diagnose is not repair authorization.
 - Do not stop Codex automatically. If runtime files are locked, ask the user to fully exit Codex and run the repair command from PowerShell.
 - A visible browser page does not prove that its automation handle is attached. When the page is visible but control calls time out, read [references/browser-control-recovery.md](references/browser-control-recovery.md) and attempt the non-mutating reattachment workflow before classifying the bundled plugin as broken or proposing a repair.
 - If the top-level browser inventory fails or omits a visibly open tab, continue with the browser-object inventory fallback in the recovery reference before creating another tab.
+- For missing models or Desktop/CLI version disagreement, first read [references/runtime-and-model-recovery.md](references/runtime-and-model-recovery.md) and run `scripts/Get-CodexRuntimeDiagnostics.ps1`. Compare the actual model pickers for the same account; CLI versions and cache timestamps cannot establish entitlement. Resolve configured runtime drift using the six-file repair workflow before considering the model cache. Refresh only the confirmed canonical `models_cache.json` with the separate, preview-first `scripts/Refresh-CodexModelCache.ps1` from standalone PowerShell after Codex is fully closed. Do not rename the whole runtime directory, edit model entries, or include cache refresh in `-RepairAll` or the post-update gate.
 
 ## Workflow
 
-1. Classify what failed. If a browser page is already visible but cannot be controlled, use the reattachment workflow first. Otherwise run inspection:
+1. Classify what failed. If a browser page is already visible but cannot be controlled, use the reattachment workflow first. For missing models or a runtime/CLI version discrepancy, use the model diagnostic above. For other bundled-plugin symptoms, run inspection:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Repair-CodexBundledPlugins.ps1" -InspectOnly

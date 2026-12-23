@@ -6,6 +6,8 @@ If a Desktop update reports `0x80073D28` requiring administrator privileges for 
 
 Read this reference before changing Codex Desktop state.
 
+For a missing expected model or a discrepancy between Desktop and standalone CLI versions, first follow [runtime and model-cache recovery](runtime-and-model-recovery.md). That workflow uses the same static six-file inspection. Model-cache refresh is separately authorized and excluded from the existing repair flags and post-update verification.
+
 ## 1. Establish the active paths
 
 Determine all of the following independently:

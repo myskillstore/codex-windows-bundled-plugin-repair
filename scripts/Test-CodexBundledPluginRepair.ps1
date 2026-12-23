@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$StaticOnly)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -28,7 +28,9 @@ foreach ($name in @("CODEX_HOME", "CODEX_CLI_PATH", "CODEX_BROWSER_USE_NODE_PATH
     $userEnvironmentBefore[$name] = [Environment]::GetEnvironmentVariable($name, "User")
 }
 
-$json = & powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath -InspectOnly -Json
+$inspectionArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptPath, '-InspectOnly', '-Json')
+if ($StaticOnly) { $inspectionArguments += '-SkipCliInspection' }
+$json = & powershell @inspectionArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Inspect-only execution failed."
 }
@@ -47,7 +49,7 @@ if ($null -eq $report.Runtime.Files -or $report.Runtime.Files.Count -lt 1) {
     throw "Runtime file checks were not reported."
 }
 $runtimeFileNames = @($report.Runtime.Files | ForEach-Object { $_.Name })
-foreach ($requiredRuntimeFile in @("codex.exe", "codex-code-mode-host.exe", "node_repl.exe", "codex-command-runner.exe")) {
+foreach ($requiredRuntimeFile in @("codex.exe", "codex-code-mode-host.exe", "node.exe", "node_repl.exe", "codex-command-runner.exe", "codex-windows-sandbox-setup.exe")) {
     if ($requiredRuntimeFile -notin $runtimeFileNames) {
         throw "Required runtime file check is missing: $requiredRuntimeFile"
     }
@@ -61,9 +63,12 @@ foreach ($path in $watchedFiles) {
         throw "Inspect-only mode modified config.toml."
     }
 }
-$staticJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath -InspectOnly -SkipCliInspection -Json
-if ($LASTEXITCODE -ne 0) { throw 'Pre-start static inspection failed.' }
-$staticReport = $staticJson | Out-String | ConvertFrom-Json
+$staticReport = $report
+if (-not $StaticOnly) {
+    $staticJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath -InspectOnly -SkipCliInspection -Json
+    if ($LASTEXITCODE -ne 0) { throw 'Pre-start static inspection failed.' }
+    $staticReport = $staticJson | Out-String | ConvertFrom-Json
+}
 if (-not $staticReport.Marketplace.CliInspectionSkipped -or $null -ne $staticReport.Marketplace.CliListsBundledMarketplace) {
     throw 'Skipped CLI inspection was incorrectly represented as verified or failed.'
 }
